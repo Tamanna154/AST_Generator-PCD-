@@ -1,0 +1,976 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>C Compiler Visualizer</title>
+    <style>
+        body {
+            font-family: 'Segoe UI', Arial, sans-serif;
+            margin: 0;
+            background-color: #f5f5f5;
+        }
+        .header {
+            background: #1976d2;
+            color: white;
+            padding: 24px 0 16px 0;
+            text-align: center;
+            font-size: 2.2rem;
+            font-weight: 600;
+            letter-spacing: 1px;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.04);
+        }
+        .container {
+            display: flex;
+            flex-wrap: wrap;
+            justify-content: center;
+            gap: 32px;
+            max-width: 1400px;
+            margin: 32px auto;
+            padding: 0 16px;
+        }
+        .panel {
+            background: white;
+            padding: 28px 24px 24px 24px;
+            border-radius: 12px;
+            box-shadow: 0 4px 24px rgba(0,0,0,0.08);
+            min-width: 320px;
+            flex: 1 1 350px;
+            max-width: 480px;
+            display: flex;
+            flex-direction: column;
+            min-height: 420px;
+        }
+        .panel.visual {
+            max-width: 800px;
+            min-width: 350px;
+            flex: 2 1 500px;
+        }
+        textarea {
+            width: 100%;
+            min-height: 180px;
+            max-height: 400px;
+            resize: vertical;
+            margin-bottom: 18px;
+            padding: 12px;
+            border: 1.5px solid #b0bec5;
+            border-radius: 6px;
+            font-family: 'Fira Mono', 'Consolas', monospace;
+            font-size: 1rem;
+            background: #f8fafc;
+            transition: border 0.2s;
+        }
+        textarea:focus {
+            border: 1.5px solid #1976d2;
+            outline: none;
+        }
+        button {
+            background: linear-gradient(90deg, #1976d2 60%, #42a5f5 100%);
+            color: white;
+            padding: 12px 0;
+            border: none;
+            border-radius: 6px;
+            font-size: 1.1rem;
+            font-weight: 500;
+            cursor: pointer;
+            box-shadow: 0 2px 8px rgba(25, 118, 210, 0.08);
+            transition: background 0.2s;
+        }
+        button:hover {
+            background: linear-gradient(90deg, #1565c0 60%, #1976d2 100%);
+        }
+        .tab-bar {
+            display: flex;
+            gap: 6px;
+            margin-bottom: 10px;
+        }
+        .tab-button {
+            padding: 8px 16px;
+            border: none;
+            background: #e3f2fd;
+            color: #1976d2;
+            border-radius: 5px 5px 0 0;
+            cursor: pointer;
+            font-weight: 500;
+            font-size: 15px;
+            transition: background 0.2s, color 0.2s;
+        }
+        .tab-button.active {
+            background: #1976d2;
+            color: #fff;
+        }
+        .tab-content {
+            display: none;
+            background: #eaf6ff;
+            padding: 18px;
+            border-radius: 0 0 8px 8px;
+            min-height: 200px;
+            font-size: 15px;
+            margin-top: -4px;
+        }
+        .tab-content.active {
+            display: block;
+        }
+        .error {
+            color: #d32f2f;
+            margin-top: 10px;
+            font-weight: 500;
+        }
+        .token-list {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
+            margin-bottom: 18px;
+            background: #eaf6ff;
+            padding: 18px;
+            border-radius: 8px;
+        }
+        .token {
+            background: #e3f2fd;
+            padding: 4px 10px;
+            border-radius: 4px;
+            font-family: monospace;
+            font-size: 15px;
+            box-shadow: 0 1px 2px rgba(25, 118, 210, 0.04);
+            display: inline-block;
+        }
+        .token-type {
+            color: #1976d2;
+            font-weight: bold;
+        }
+        .token-value {
+            color: #333;
+        }
+        .ast-container {
+            width: 100%;
+            min-height: 180px;
+            max-height: 420px;
+            overflow: auto;
+            background: #f8fafc;
+            padding: 10px;
+            border-radius: 6px;
+            border: 1px solid #e3e3e3;
+            margin-bottom: 18px;
+        }
+        .symbol-table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-top: 10px;
+        }
+        .symbol-table th, .symbol-table td {
+            border: 1px solid #ddd;
+            padding: 8px 12px;
+            text-align: left;
+        }
+        .symbol-table th {
+            background-color: #e3f2fd;
+            font-weight: bold;
+        }
+        .symbol-table tr:nth-child(even) {
+            background-color: #f9f9f9;
+        }
+        .rich-symbol-table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-top: 10px;
+            background: #181c20;
+            color: #fff;
+        }
+        .rich-symbol-table th, .rich-symbol-table td {
+            border: 1px solid #222;
+            padding: 10px 14px;
+            text-align: left;
+        }
+        .rich-symbol-table th {
+            background-color: #d6ecfd;
+            color: #222;
+            font-weight: bold;
+        }
+        .rich-symbol-table tr:nth-child(even) {
+            background-color: #23272b;
+        }
+        .rich-symbol-table tr:nth-child(odd) {
+            background-color: #181c20;
+        }
+        @media (max-width: 1100px) {
+            .container {
+                flex-direction: column;
+                gap: 24px;
+            }
+            .panel.visual {
+                max-width: 100%;
+            }
+        }
+        @media (max-width: 700px) {
+            .header {
+                font-size: 1.3rem;
+                padding: 16px 0 10px 0;
+            }
+            .panel, .panel.visual {
+                padding: 16px 6px 12px 6px;
+                min-width: 0;
+            }
+            textarea {
+                min-height: 120px;
+            }
+        }
+        .visualization-container {
+            position: relative;
+            width: 100%;
+            height: 100%;
+            overflow: auto;
+            background: #f8fafc;
+            padding: 10px;
+            border-radius: 6px;
+            border: 1px solid #e3e3e3;
+        }
+
+        .visualization-container svg {
+            max-width: 100%;
+            height: auto;
+        }
+
+        .tree-toolbar {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
+            align-items: center;
+            margin-bottom: 10px;
+        }
+
+        .tree-toolbar button {
+            padding: 6px 12px;
+            font-size: 12px;
+            border-radius: 6px;
+            border: 1px solid #1976d2;
+            background: #e3f2fd;
+            color: #1976d2;
+            cursor: pointer;
+            font-weight: 600;
+            line-height: 1.3;
+        }
+
+        .tree-toolbar button:hover {
+            background: #bbdefb;
+        }
+
+        .tree-wrapper {
+            position: relative;
+            width: 100%;
+            height: 520px;
+            min-height: 320px;
+            overflow: hidden;
+            border: 1px solid #dfe8f1;
+            border-radius: 10px;
+            background: linear-gradient(180deg, #f8fbff 0%, #f3f8ff 100%);
+        }
+
+        .tree-svg {
+            width: 100%;
+            height: 100%;
+            display: block;
+            user-select: none;
+            background: transparent;
+        }
+
+        .tree-node-box {
+            fill: #edf6ff;
+            stroke: #4f9df6;
+            stroke-width: 2;
+            rx: 12;
+            ry: 12;
+            cursor: pointer;
+            transition: filter 0.2s ease, stroke 0.2s ease;
+        }
+
+        .tree-node-box:hover {
+            filter: brightness(0.98);
+            stroke: #0d47a1;
+        }
+
+        .tree-node-box.selected {
+            fill: #dff2ff;
+            stroke: #ef4444;
+            stroke-width: 3;
+        }
+
+        .tree-node-label {
+            font-size: 14px;
+            font-weight: 700;
+            fill: #0f172a;
+            text-anchor: middle;
+            dominant-baseline: middle;
+            pointer-events: none;
+        }
+
+        .tree-node-subtext {
+            font-size: 11px;
+            fill: #2563eb;
+            text-anchor: middle;
+            dominant-baseline: middle;
+            pointer-events: none;
+        }
+
+        .tree-edge {
+            stroke: #5b8def;
+            stroke-width: 2.2;
+            fill: none;
+        }
+
+        .tree-info-panel {
+            margin-top: 10px;
+            border-radius: 8px;
+            background: #ffffff;
+            border: 1px solid #dfe8f1;
+            padding: 12px 14px;
+            font-size: 13px;
+            color: #0f172a;
+            min-height: 70px;
+        }
+
+        .tree-info-panel strong {
+            color: #0d47a1;
+        }
+
+        .fullscreen-btn {
+            position: absolute;
+            top: 10px;
+            right: 10px;
+            padding: 4px 12px;
+            font-size: 13px;
+            border-radius: 5px;
+            border: 1px solid #1976d2;
+            background: #e3f2fd;
+            color: #1976d2;
+            cursor: pointer;
+            z-index: 1000;
+        }
+
+        .fullscreen-btn:hover {
+            background: #bbdefb;
+        }
+
+        .visualization-container:fullscreen {
+            background: white;
+            padding: 20px;
+        }
+
+        .visualization-container:fullscreen svg {
+            max-width: none;
+            height: auto;
+            transform-origin: top left;
+        }
+
+        .visualization-container:fullscreen .fullscreen-btn {
+            position: fixed;
+            top: 20px;
+            right: 20px;
+        }
+    </style>
+</head>
+<body>
+    <div class="header">C Compiler Visualizer</div>
+    <div class="container">
+        <div class="panel">
+            <h2 style="margin-top:0;font-size:1.3rem;">Input Code</h2>
+            <textarea id="codeInput" placeholder="Enter C code here...">
+int add(int a, int b) {
+    return a + b;
+}
+
+int main() {
+    int x = 5;
+    int y = 10;
+    int z = add(x, y);
+    return z;
+}</textarea>
+            <button onclick="analyzeCode()">Analyze</button>
+            <div id="error" class="error"></div>
+        </div>
+        <div class="panel visual">
+            <h2 style="margin-top:0;font-size:1.3rem;">Visualization</h2>
+            <div class="tab-bar">
+                <button class="tab-button active" onclick="showTab('tokens-tab')">Tokens</button>
+                <button class="tab-button" onclick="showTab('symbols-tab')">Symbol Table</button>
+                <button class="tab-button" onclick="showTab('ast-tab')">AST</button>
+                <button class="tab-button" onclick="showTab('parse-tab')">Parse Tree</button>
+                <button class="tab-button" onclick="showTab('parsetable-tab')">Parse Table</button>
+                <button class="tab-button" onclick="showTab('ir-tab')">IR</button>
+            </div>
+            <div id="tokens-tab" class="tab-content active">
+                <div id="tokens-container"></div>
+            </div>
+            <div id="symbols-tab" class="tab-content">
+                <div id="symbols-container"></div>
+            </div>
+            <div id="ast-tab" class="tab-content">
+                <div class="tree-toolbar">
+                    <button id="ast-zoom-in">Zoom In</button>
+                    <button id="ast-zoom-out">Zoom Out</button>
+                    <button id="ast-reset-view">Reset</button>
+                    <button id="toggleAstMode">Show JSON</button>
+                    <button id="toggleAstTextMode">Show Text</button>
+                    <button id="ast-fullscreen-btn" class="fullscreen-btn" onclick="toggleFullscreen('ast-container')">Fullscreen</button>
+                </div>
+                <div id="ast-container" class="visualization-container">
+                    <div id="ast-content"></div>
+                </div>
+                <div id="ast-info-panel" class="tree-info-panel"><strong>Selected Node:</strong> None</div>
+            </div>
+            <div id="parse-tab" class="tab-content">
+                <div class="tree-toolbar">
+                    <button id="parse-zoom-in">Zoom In</button>
+                    <button id="parse-zoom-out">Zoom Out</button>
+                    <button id="parse-reset-view">Reset</button>
+                    <button id="toggleParseTreeTextMode">Show Text</button>
+                    <button id="parse-fullscreen-btn" class="fullscreen-btn" onclick="toggleFullscreen('parse-container')">Fullscreen</button>
+                </div>
+                <div id="parse-container" class="visualization-container">
+                    <div id="parse-content"></div>
+                </div>
+                <div id="parse-info-panel" class="tree-info-panel"><strong>Selected Node:</strong> None</div>
+            </div>
+            <div id="parsetable-tab" class="tab-content">
+                <div id="parsetable-container"></div>
+            </div>
+            <div id="ir-tab" class="tab-content">
+                <div id="ir-container"></div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        function showTab(tabId) {
+            // Hide all tab contents
+            document.querySelectorAll('.tab-content').forEach(content => {
+                content.classList.remove('active');
+            });
+
+            // Deactivate all tab buttons
+            document.querySelectorAll('.tab-button').forEach(button => {
+                button.classList.remove('active');
+            });
+
+            // Show selected tab content and activate its button
+            document.getElementById(tabId).classList.add('active');
+            document.querySelector(`[onclick="showTab('${tabId}')"]`).classList.add('active');
+        }
+
+        // Set the first tab as active on page load
+        window.onload = function() {
+            showTab('tokens-tab');
+        };
+
+        let astMode = 'svg';
+        let astSVG = '';
+        let astDict = {};
+        let astText = '';
+        let parseTreeMode = 'svg';
+        let parseTreeSVG = '';
+        let parseTreeText = '';
+        let parseTreeDict = {};
+
+        const treeState = {
+            ast: { scale: 1, panX: 20, panY: 20 },
+            parse: { scale: 1, panX: 20, panY: 20 }
+        };
+
+        function normalizeTree(node) {
+            if (!node || typeof node !== 'object') {
+                return null;
+            }
+            const children = Array.isArray(node.children) ? node.children.map(normalizeTree).filter(Boolean) : [];
+            return {
+                ...node,
+                children,
+                type: node.type || node.rule || node.name || 'Node'
+            };
+        }
+
+        function getNodeLabel(node, keyName = 'type') {
+            if (!node) return 'Node';
+            let label = node[keyName] || node.type || node.rule || node.name || 'Node';
+            if (typeof label === 'string' && label.length > 22) {
+                label = label.slice(0, 22) + '…';
+            }
+            return label;
+        }
+
+        function getSecondaryText(node) {
+            if (!node || node.value === undefined || node.value === null || node.value === '') {
+                return '';
+            }
+            if (typeof node.value === 'object') {
+                const entries = Object.entries(node.value).map(([k, v]) => `${k}: ${String(v)}`);
+                return entries.join(', ');
+            }
+            return String(node.value);
+        }
+
+        function computeLeafCount(node) {
+            if (!node || !Array.isArray(node.children) || node.children.length === 0) {
+                return 1;
+            }
+            return node.children.reduce((sum, child) => sum + computeLeafCount(child), 0);
+        }
+
+        function assignTreeLayout(node, depth = 0, left = 0, state = { nextId: 0 }) {
+            const children = Array.isArray(node.children) ? node.children : [];
+            if (!children.length) {
+                node._x = left + 0.5;
+                node._y = depth + 1;
+                node._leafCount = 1;
+                node._id = state.nextId++;
+                return { start: left, end: left + 1 };
+            }
+
+            let cursor = left;
+            for (const child of children) {
+                const range = assignTreeLayout(child, depth + 1, cursor, state);
+                cursor = range.end;
+            }
+
+            node._x = (left + cursor) / 2;
+            node._y = depth + 1;
+            node._leafCount = cursor - left;
+            node._id = state.nextId++;
+            return { start: left, end: cursor };
+        }
+
+        function buildSvgTree(data, keyName = 'type', infoPanelId = 'ast-info-panel') {
+            const tree = normalizeTree(data);
+            if (!tree) {
+                return '<div class="tree-wrapper"><div class="tree-info-panel"><strong>No tree data.</strong></div></div>';
+            }
+
+            assignTreeLayout(tree, 0, 0, { nextId: 0 });
+            const nodes = [];
+            const edges = [];
+            const collect = (node) => {
+                nodes.push(node);
+                if (Array.isArray(node.children)) {
+                    node.children.forEach(child => {
+                        edges.push({ parent: node, child });
+                        collect(child);
+                    });
+                }
+            };
+            collect(tree);
+
+            const xScale = 170;
+            const yScale = 120;
+            const nodeWidth = 150;
+            const nodeHeight = 54;
+            const padding = 80;
+            const maxX = Math.max(...nodes.map(node => node._x * xScale + 120), 500);
+            const maxY = Math.max(...nodes.map(node => node._y * yScale + 80), 260);
+            const svgWidth = maxX + 120;
+            const svgHeight = maxY + 100;
+
+            const edgeMarkup = edges.map(({ parent, child }) => {
+                const x1 = parent._x * xScale + 75;
+                const y1 = parent._y * yScale + 54;
+                const x2 = child._x * xScale + 75;
+                const y2 = child._y * yScale;
+                return `<path class="tree-edge" d="M ${x1} ${y1} L ${x2} ${y2}" />`;
+            }).join('');
+
+            const nodeMarkup = nodes.map(node => {
+                const x = node._x * xScale + 75 - nodeWidth / 2;
+                const y = node._y * yScale;
+                const label = getNodeLabel(node, keyName);
+                const sub = getSecondaryText(node);
+                const colorClass = (node._id === 0) ? 'selected' : '';
+                const isSelected = node._id === 0 ? 'selected' : '';
+                const title = `Node Type: ${label}${sub ? '\n' + sub : ''}`;
+                return `
+                    <g class="tree-node-group" data-node-id="${node._id}" data-panel="${infoPanelId}" data-label="${label}" data-sub="${sub}" data-key="${keyName}">
+                        <title>${title}</title>
+                        <rect class="tree-node-box ${isSelected}" x="${x}" y="${y}" width="${nodeWidth}" height="${nodeHeight}" rx="12" ry="12"></rect>
+                        <text class="tree-node-label" x="${x + nodeWidth / 2}" y="${y + 20}">${label}</text>
+                        ${sub ? `<text class="tree-node-subtext" x="${x + nodeWidth / 2}" y="${y + 36}">${sub.length > 20 ? sub.slice(0, 20) + '…' : sub}</text>` : ''}
+                    </g>
+                `;
+            }).join('');
+
+            return `
+                <div class="tree-wrapper" id="${infoPanelId}-wrapper">
+                    <svg class="tree-svg" viewBox="0 0 ${svgWidth} ${svgHeight}" xmlns="http://www.w3.org/2000/svg">
+                        <g id="${infoPanelId}-viewport">
+                            ${edgeMarkup}
+                            ${nodeMarkup}
+                        </g>
+                    </svg>
+                </div>
+            `;
+        }
+
+        function attachTreeInteractions(containerId, infoPanelId, viewStateKey) {
+            const wrapper = document.getElementById(containerId);
+            if (!wrapper) return;
+            const svg = wrapper.querySelector('svg');
+            if (!svg) return;
+            const viewport = svg.querySelector('g');
+            const infoPanel = document.getElementById(infoPanelId);
+
+            let dragging = false;
+            let startX = 0;
+            let startY = 0;
+            let lastPanX = treeState[viewStateKey].panX;
+            let lastPanY = treeState[viewStateKey].panY;
+
+            svg.addEventListener('pointerdown', (event) => {
+                dragging = true;
+                startX = event.clientX;
+                startY = event.clientY;
+                svg.setPointerCapture(event.pointerId);
+            });
+
+            svg.addEventListener('pointermove', (event) => {
+                if (!dragging) return;
+                const dx = event.clientX - startX;
+                const dy = event.clientY - startY;
+                startX = event.clientX;
+                startY = event.clientY;
+                treeState[viewStateKey].panX += dx / treeState[viewStateKey].scale;
+                treeState[viewStateKey].panY += dy / treeState[viewStateKey].scale;
+                viewport.setAttribute('transform', `translate(${treeState[viewStateKey].panX} ${treeState[viewStateKey].panY}) scale(${treeState[viewStateKey].scale})`);
+            });
+
+            svg.addEventListener('pointerup', () => { dragging = false; });
+            svg.addEventListener('pointerleave', () => { dragging = false; });
+
+            svg.querySelectorAll('.tree-node-group').forEach(group => {
+                group.addEventListener('click', function () {
+                    const selectedLabel = this.dataset.label || 'Node';
+                    const selectedSub = this.dataset.sub || '';
+                    const panel = document.getElementById(infoPanelId);
+                    if (panel) {
+                        panel.innerHTML = `<strong>Selected Node:</strong> ${selectedLabel}${selectedSub ? '<br>Details: ' + selectedSub : ''}`;
+                    }
+                    svg.querySelectorAll('.tree-node-box').forEach(box => box.classList.remove('selected'));
+                    this.querySelector('.tree-node-box').classList.add('selected');
+                });
+            });
+
+            document.getElementById(`${viewStateKey}-zoom-in`)?.addEventListener('click', () => {
+                treeState[viewStateKey].scale = Math.min(2.5, treeState[viewStateKey].scale + 0.15);
+                viewport.setAttribute('transform', `translate(${treeState[viewStateKey].panX} ${treeState[viewStateKey].panY}) scale(${treeState[viewStateKey].scale})`);
+            });
+
+            document.getElementById(`${viewStateKey}-zoom-out`)?.addEventListener('click', () => {
+                treeState[viewStateKey].scale = Math.max(0.5, treeState[viewStateKey].scale - 0.15);
+                viewport.setAttribute('transform', `translate(${treeState[viewStateKey].panX} ${treeState[viewStateKey].panY}) scale(${treeState[viewStateKey].scale})`);
+            });
+
+            document.getElementById(`${viewStateKey}-reset-view`)?.addEventListener('click', () => {
+                treeState[viewStateKey].scale = 1;
+                treeState[viewStateKey].panX = 20;
+                treeState[viewStateKey].panY = 20;
+                viewport.setAttribute('transform', `translate(${treeState[viewStateKey].panX} ${treeState[viewStateKey].panY}) scale(${treeState[viewStateKey].scale})`);
+            });
+        }
+
+        function renderAstTree() {
+            const astContent = document.getElementById('ast-content');
+            if (!astContent) return;
+            astContent.innerHTML = buildSvgTree(astDict, 'type', 'ast-info-panel');
+            attachTreeInteractions('ast-info-panel-wrapper', 'ast-info-panel', 'ast');
+            const svg = astContent.querySelector('svg');
+            if (svg) {
+                const viewport = svg.querySelector('g');
+                viewport.setAttribute('transform', `translate(${treeState.ast.panX} ${treeState.ast.panY}) scale(${treeState.ast.scale})`);
+            }
+        }
+
+        function renderParseTree() {
+            const parseContent = document.getElementById('parse-content');
+            if (!parseContent) return;
+            parseContent.innerHTML = buildSvgTree(parseTreeDict, 'rule', 'parse-info-panel');
+            attachTreeInteractions('parse-info-panel-wrapper', 'parse-info-panel', 'parse');
+            const svg = parseContent.querySelector('svg');
+            if (svg) {
+                const viewport = svg.querySelector('g');
+                viewport.setAttribute('transform', `translate(${treeState.parse.panX} ${treeState.parse.panY}) scale(${treeState.parse.scale})`);
+            }
+        }
+
+        function analyzeCode() {
+            const code = document.getElementById('codeInput').value;
+            const errorDiv = document.getElementById('error');
+            fetch('/analyze', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                },
+                body: JSON.stringify({ code: code })
+            })
+            .then(response => response.json())
+            .then(data => {
+                errorDiv.textContent = '';
+                if (data.error) {
+                    errorDiv.textContent = 'Error: ' + data.error;
+                    return;
+                }
+
+                // Display tokens
+                const tokensContainer = document.getElementById('tokens-container');
+                if (tokensContainer) {
+                    tokensContainer.innerHTML = `<div class="token-list">` + data.tokens.map(token => 
+                        `<div class="token">
+                            <span class="token-type">${token.type}</span>
+                            <span class="token-value">${token.value}</span>
+                        </div>`
+                    ).join(' ') + `</div>`;
+                }
+
+                // Display AST
+                // Store AST SVG and dict for toggling
+                astSVG = data.ast_svg;
+                astDict = data.ast_dict || {};
+                astText = data.ast_text || "AST text representation not available";
+                astMode = 'svg';
+                const astContainer = document.getElementById('ast-container');
+                const astContent = document.getElementById('ast-content');
+                if (astContent) {
+                    renderAstTree();
+                }
+                const toggleAstBtn = document.getElementById('toggleAstMode');
+                if (toggleAstBtn) {
+                    toggleAstBtn.textContent = 'Show JSON';
+                }
+                const toggleAstTextBtn = document.getElementById('toggleAstTextMode');
+                if (toggleAstTextBtn) {
+                    toggleAstTextBtn.textContent = 'Show Text';
+                }
+
+                // Display Parse Tree
+                parseTreeSVG = data.parse_tree_svg;
+                parseTreeText = data.parse_tree_text || "Parse tree text representation not available";
+                parseTreeDict = data.parse_tree_dict || {};
+                parseTreeMode = 'svg';
+
+                const parseContainer = document.getElementById('parse-container');
+                const parseContent = document.getElementById('parse-content');
+                if (parseContent) {
+                    renderParseTree();
+                }
+                const toggleParseTreeTextBtn = document.getElementById('toggleParseTreeTextMode');
+                if (toggleParseTreeTextBtn) {
+                    toggleParseTreeTextBtn.textContent = 'Show Text';
+                }
+
+                // Display Parse Table
+                const parsetableContainer = document.getElementById('parsetable-container');
+                if (parsetableContainer) {
+                    let parseTableMode = 'table';
+                    parsetableContainer.innerHTML = `
+                        <button id='toggleParseTableMode' style='margin-bottom:10px;padding:4px 12px;font-size:13px;border-radius:5px;border:1px solid #1976d2;background:#e3f2fd;color:#1976d2;cursor:pointer;'>Show JSON</button>
+                        <div id='parseTableContent'></div>
+                    `;
+
+                    function renderParseTable() {
+                        const parseTableContent = document.getElementById('parseTableContent');
+                        if (!parseTableContent) return;
+
+                        if (parseTableMode === 'json') {
+                            parseTableContent.innerHTML = `<pre style='font-size:13px;line-height:1.3;background:#f8fafc;color:#222;padding:12px;border-radius:8px;overflow-x:auto;'>${JSON.stringify(data.parse_table, null, 2)}</pre>`;
+                        } else {
+                            function renderTable(table, title) {
+                                let html = `<h4 style="margin:10px 0 4px 0;">${title}</h4>`;
+                                html += '<div style="overflow-x:auto;"><table class="symbol-table rich-symbol-table" style="font-size:13px;">';
+                                const allCols = new Set();
+                                for (const state in table) {
+                                    for (const symbol in table[state]) {
+                                        allCols.add(symbol);
+                                    }
+                                }
+                                const cols = Array.from(allCols).sort();
+                                html += '<tr><th>State</th>' + cols.map(c => `<th>${c}</th>`).join('') + '</tr>';
+                                for (const state in table) {
+                                    html += `<tr><td>${state}</td>`;
+                                    for (const col of cols) {
+                                        html += `<td>${table[state][col] !== undefined ? table[state][col] : ''}</td>`;
+                                    }
+                                    html += '</tr>';
+                                }
+                                html += '</table></div>';
+                                return html;
+                            }
+
+                            let html = '';
+                            if (data.parse_table.action && Object.keys(data.parse_table.action).length > 0) {
+                                html += renderTable(data.parse_table.action, 'ACTION Table');
+                            }
+                            if (data.parse_table.goto && Object.keys(data.parse_table.goto).length > 0) {
+                                html += renderTable(data.parse_table.goto, 'GOTO Table');
+                            }
+                            parseTableContent.innerHTML = html;
+                        }
+                    }
+
+                    const toggleButton = document.getElementById('toggleParseTableMode');
+                    if (toggleButton) {
+                        toggleButton.onclick = function() {
+                            parseTableMode = (parseTableMode === 'table') ? 'json' : 'table';
+                            this.textContent = (parseTableMode === 'table') ? 'Show JSON' : 'Show Table';
+                            renderParseTable();
+                        };
+                    }
+                    renderParseTable();
+                }
+
+                // Display Symbol Table
+                const symbolsContainer = document.getElementById('symbols-container');
+                if (symbolsContainer) {
+                    const table = document.createElement('table');
+                    table.className = 'symbol-table rich-symbol-table';
+                    table.innerHTML = `
+                        <thead>
+                            <tr>
+                                <th>Name</th>
+                                <th>Type</th>
+                                <th>Scope</th>
+                                <th>Function</th>
+                                <th>Memory address</th>
+                                <th>Value</th>
+                                <th>Additional Info</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            ${data.symbol_table.map(info => `
+                                <tr>
+                                    <td>${info.name}</td>
+                                    <td>${info.kind}</td>
+                                    <td>${info.scope}</td>
+                                    <td>${info.function}</td>
+                                    <td>${info.address}</td>
+                                    <td>${info.value}</td>
+                                    <td>${info.additional_info}</td>
+                                </tr>
+                            `).join('')}
+                        </tbody>
+                    `;
+                    symbolsContainer.innerHTML = '';
+                    symbolsContainer.appendChild(table);
+                }
+
+                // Display IR
+                const irContainer = document.getElementById('ir-container');
+                if (irContainer) {
+                    if (data.ir && data.ir.length > 0) {
+                        irContainer.innerHTML = `<pre style='font-size:13px;line-height:1.3;background:#f8fafc;color:#222;padding:12px;border-radius:8px;overflow-x:auto;'>${data.ir.join('\n')}</pre>`;
+                    } else {
+                        irContainer.innerHTML = '<em>No IR generated.</em>';
+                    }
+                }
+            })
+            .catch(error => {
+                errorDiv.textContent = 'Error: ' + error.message;
+            });
+        }
+
+        // Toggle AST view
+        function setAstView() {
+            const astContainer = document.getElementById('ast-container');
+            const astContent = document.getElementById('ast-content');
+            if (astMode === 'svg') {
+                renderAstTree();
+            } else if (astMode === 'json') {
+                astContent.innerHTML = `<pre style="font-size:13px;line-height:1.3;background:#f8fafc;color:#222;padding:12px;border-radius:8px;overflow-x:auto;">${JSON.stringify(astDict, null, 2)}</pre>`;
+            } else if (astMode === 'text') {
+                astContent.innerHTML = `<pre style="font-size:13px;line-height:1.3;background:#f8fafc;color:#222;padding:12px;border-radius:8px;overflow-x:auto;">${astText}</pre>`;
+            }
+        }
+        document.getElementById('toggleAstMode').onclick = function () {
+                if (astMode === 'svg') {
+                    astMode = 'json';
+                    this.textContent = 'Show SVG';
+                } else if (astMode === 'json') {
+                    astMode = 'svg';
+                    this.textContent = 'Show JSON';
+                } else if (astMode === 'text') {
+                    astMode = 'svg';
+                    this.textContent = 'Show JSON';
+                }
+                setAstView();
+            };
+            document.getElementById('toggleAstTextMode').onclick = function () {
+                if (astMode !== 'text') {
+                    astMode = 'text';
+                    this.textContent = 'Show SVG/JSON';
+                } else {
+                    astMode = 'svg';
+                    this.textContent = 'Show Text';
+                }
+                setAstView();
+            };
+
+            // Toggle Parse Tree view
+            function setParseTreeView() {
+                const parseContainer = document.getElementById('parse-container');
+                const parseContent = document.getElementById('parse-content');
+                if (parseTreeMode === 'svg') {
+                    renderParseTree();
+                } else if (parseTreeMode === 'text') {
+                    parseContent.innerHTML = `<pre style="font-size:13px;line-height:1.3;background:#f8fafc;color:#222;padding:12px;border-radius:8px;overflow-x:auto;">${parseTreeText}</pre>`;
+                }
+            }
+            document.getElementById('toggleParseTreeTextMode').onclick = function () {
+                if (parseTreeMode !== 'text') {
+                    parseTreeMode = 'text';
+                    this.textContent = 'Show SVG';
+                } else {
+                    parseTreeMode = 'svg';
+                    this.textContent = 'Show Text';
+                }
+                setParseTreeView();
+            };
+
+        function toggleFullscreen(containerId) {
+            const container = document.getElementById(containerId);
+            
+            if (!document.fullscreenElement) {
+                // Enter fullscreen
+                if (container.requestFullscreen) {
+                    container.requestFullscreen();
+                } else if (container.webkitRequestFullscreen) { // Safari
+                    container.webkitRequestFullscreen();
+                } else if (container.msRequestFullscreen) { // IE11
+                    container.msRequestFullscreen();
+                }
+                container.querySelector('.fullscreen-btn').textContent = 'Exit Fullscreen';
+            } else {
+                // Exit fullscreen
+                if (document.exitFullscreen) {
+                    document.exitFullscreen();
+                } else if (document.webkitExitFullscreen) { // Safari
+                    document.webkitExitFullscreen();
+                } else if (document.msExitFullscreen) { // IE11
+                    document.msExitFullscreen();
+                }
+                container.querySelector('.fullscreen-btn').textContent = 'Fullscreen';
+            }
+        }
+
+        // Add event listeners for fullscreen changes
+        document.addEventListener('fullscreenchange', handleFullscreenChange);
+        document.addEventListener('webkitfullscreenchange', handleFullscreenChange);
+        document.addEventListener('mozfullscreenchange', handleFullscreenChange);
+        document.addEventListener('MSFullscreenChange', handleFullscreenChange);
+
+        function handleFullscreenChange() {
+            const containers = ['ast-container', 'parse-container'];
+            containers.forEach(containerId => {
+                const container = document.getElementById(containerId);
+                if (container) {
+                    const btn = container.querySelector('.fullscreen-btn');
+                    if (btn) {
+                        btn.textContent = document.fullscreenElement ? 'Exit Fullscreen' : 'Fullscreen';
+                    }
+                }
+            });
+        }
+    </script>
+</body>
+</html>

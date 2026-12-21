@@ -1,0 +1,19 @@
+# Python cache
+__pycache__/
+*.py[cod]
+
+# Virtual environments
+venv/
+env/
+.venv/
+
+# Generated parser files
+Compiler-Visualizer/compiler/parser.out
+Compiler-Visualizer/compiler/parsetab.py
+
+# IDE
+.vscode/
+.idea/
+
+# Environment variables
+.env
